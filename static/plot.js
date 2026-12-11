@@ -43,6 +43,26 @@ var Plot = (function () {
     // During a dry run (building data for replace or append) colors are not generated, to keep them stable.
     let dry = false
 
+    // Axes and grids are drawn on a canvas, so a dark theme needs light colors in the options (applied once on creation).
+    function themed(opts) {
+        // The page theme (data-theme, set by the host page) wins over the system one.
+        const theme = document.documentElement.dataset.theme
+        if (theme ? theme !== 'dark' : !(window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches)) {
+            return opts
+        }
+
+        const fg = '#c7cdd3', line = 'rgba(255, 255, 255, 0.12)'
+
+        for (const a of opts.axes || []) {
+            a.stroke = a.stroke || fg
+            a.grid = Object.assign({stroke: line}, a.grid)
+            a.ticks = Object.assign({stroke: line}, a.ticks)
+            a.border = Object.assign({stroke: line}, a.border)
+        }
+
+        return opts
+    }
+
     function getDarkColor() {
         if (dry) {
             return '#000'
@@ -752,7 +772,7 @@ var Plot = (function () {
             }],
         };
 
-        const chart = new uPlot(uplot_opts, [buckets.map((b, i) => i)].concat(series.map(() => buckets.map(() => null))), container);
+        const chart = new uPlot(themed(uplot_opts), [buckets.map((b, i) => i)].concat(series.map(() => buckets.map(() => null))), container);
 
         // Keep the width with the container, the chart is gone with it.
         if (typeof ResizeObserver !== 'undefined') {
@@ -915,7 +935,7 @@ var Plot = (function () {
         };
 
         container.style.position = 'relative';
-        const u = new uPlot(uplot_opts, [xv, xv.map(() => null)], container);
+        const u = new uPlot(themed(uplot_opts), [xv, xv.map(() => null)], container);
         container.appendChild(tooltip);
         charts[container.id] = {u: u, container: container, opts: opts, data: data, nseries: 2};
     }
@@ -945,7 +965,7 @@ var Plot = (function () {
         applyUnitAxes(uplot_opts, opts)
 
         charts[container.id] = {
-            u: new uPlot(uplot_opts, uplot_data, container),
+            u: new uPlot(themed(uplot_opts), uplot_data, container),
             container: container,
             opts: opts,
             data: data,
@@ -1027,6 +1047,7 @@ var Plot = (function () {
             const text = document.createElementNS("http://www.w3.org/2000/svg", "text");
             text.setAttributeNS(null, 'x', 24);
             text.setAttributeNS(null, 'y', index * 20 + 12);
+            text.style.fill = 'currentColor'; // SVG text is black by default, follow the page text color (dark theme).
             const percent = (item.value / total) * 100;
             text.textContent = `${item.label}: ${item.value} (${percent.toFixed(1)}%)`;
 
